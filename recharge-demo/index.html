@@ -1,0 +1,524 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Recharge</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: sticky top bar with three views (check-in, map with bottom sheet, dashboard). Map is a drawn, pannable SVG fixed at HSLU centre, zoom 15. */
+:root {
+  --bg: #FAF8F3; --surface: #FFFFFF; --surface2: #F3F0E7; --fg: #1F2A24; --muted: #5C675F; --line: #E4E0D3;
+  --green: #2D6A4F; --green-soft: #DDEBE2; --on-green: #FFFFFF;
+  --blue: #3A7CA5; --blue-soft: #DCE9F1;
+  --amber: #E8A838; --amber-ink: #2B1D00;
+  --map-land: #EBEBE1; --map-green: #CFE1D2; --map-tree: #B2CFBB; --map-water: #BCD6E4; --map-water-in: #D2E5EE;
+  --map-road: #FFFFFF; --map-casing: #D3CFC0; --map-bld: #CCC7B6; --map-label: #5F6B64; --shadow: rgba(31,42,36,.16);
+  --font: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141A17; --surface: #1D2521; --surface2: #26302B; --fg: #EDEBE3; --muted: #A5B0A8; --line: #33403A;
+    --green: #6CC09A; --green-soft: #1F3A2E; --on-green: #0E2018; --blue: #7FB6DA; --blue-soft: #1E3342;
+    --map-land: #1B221F; --map-green: #22352B; --map-tree: #2A4535; --map-water: #223F52; --map-water-in: #2B5166;
+    --map-road: #3A4841; --map-casing: #101614; --map-bld: #2E3A34; --map-label: #9AA8A1; --shadow: rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141A17; --surface: #1D2521; --surface2: #26302B; --fg: #EDEBE3; --muted: #A5B0A8; --line: #33403A;
+  --green: #6CC09A; --green-soft: #1F3A2E; --on-green: #0E2018; --blue: #7FB6DA; --blue-soft: #1E3342;
+  --map-land: #1B221F; --map-green: #22352B; --map-tree: #2A4535; --map-water: #223F52; --map-water-in: #2B5166;
+  --map-road: #3A4841; --map-casing: #101614; --map-bld: #2E3A34; --map-label: #9AA8A1; --shadow: rgba(0,0,0,.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px; line-height: 1.5; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 40px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 30; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.wrap { max-width: 1080px; margin: 0 auto; }
+
+/* top bar */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; flex-wrap: wrap; }
+.brand { font-weight: 800; font-size: 1.25rem; letter-spacing: -.01em; color: var(--green); display: flex; align-items: center; gap: 8px; }
+.brand i { width: 14px; height: 14px; border-radius: 50%; background: var(--amber); display: inline-block; }
+.tabs { display: flex; gap: 4px; background: var(--surface2); padding: 4px; border-radius: 999px; }
+.tab { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-weight: 600; font-size: .9rem; color: var(--muted); }
+.tab[aria-current="page"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px var(--shadow); }
+
+.view[hidden] { display: none; }
+
+/* check-in */
+.checkin { max-width: 760px; margin: 0 auto; padding-top: clamp(24px, 6vw, 64px); }
+.checkin h1 { font-size: clamp(2rem, 6.2vw, 3.4rem); line-height: 1.05; letter-spacing: -.025em; font-weight: 800; margin: 0 0 12px; text-wrap: balance; }
+.lede { color: var(--muted); font-size: 1.1rem; margin: 0 0 28px; max-width: 46ch; }
+.moods { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 28px; }
+.mood { text-align: left; border: 2px solid var(--line); background: var(--surface); border-radius: 22px; padding: 22px 20px; min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; transition: border-color .15s, background .15s, transform .15s; }
+.mood:hover { border-color: var(--green); }
+.mood strong { font-size: 1.28rem; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+.mood span { color: var(--muted); font-size: .92rem; }
+.mood[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: var(--on-green); transform: translateY(-2px); }
+.mood[aria-pressed="true"] span { color: var(--on-green); opacity: .85; }
+.cta { background: var(--amber); color: var(--amber-ink); border: 0; font-weight: 700; padding: 13px 22px; border-radius: 14px; font-size: 1rem; }
+.cta:hover { filter: brightness(1.05); }
+.cta.big { padding: 17px 30px; font-size: 1.1rem; border-radius: 16px; }
+.cta.wide { width: 100%; }
+.cta.done { background: var(--green-soft); color: var(--green); cursor: default; }
+.ghost { background: none; border: 0; color: var(--green); font-weight: 600; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+.checkin-foot { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.checkin-foot p { margin: 0; color: var(--muted); font-size: .95rem; }
+
+/* map */
+.mapview { position: relative; height: clamp(560px, 80vh, 880px); border-radius: 24px; overflow: hidden; background: var(--map-land); border: 1px solid var(--line); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; margin-top: 6px; }
+.mapview.drag { cursor: grabbing; }
+.world { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.world.glide { transition: transform .45s cubic-bezier(.2,.7,.2,1); }
+.world svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.pin { position: absolute; transform: translate(-50%, -100%); border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+.pin .bubble { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: var(--surface); border: 3px solid var(--green); box-shadow: 0 3px 10px var(--shadow); transition: transform .15s; }
+.pin.in .bubble { border-color: var(--blue); }
+.pin .tag { font-size: .72rem; font-weight: 700; background: var(--surface); padding: 1px 8px; border-radius: 999px; box-shadow: 0 1px 4px var(--shadow); white-space: nowrap; }
+.pin.rec .bubble { box-shadow: 0 0 0 5px color-mix(in srgb, var(--amber) 55%, transparent), 0 3px 10px var(--shadow); }
+.pin.sel .bubble { transform: scale(1.18); }
+.pin:hover .bubble { transform: scale(1.1); }
+.you { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--blue); border: 3px solid #fff; box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 50%, transparent); animation: pulse 2.4s infinite; pointer-events: none; z-index: 1; }
+.youtag { position: absolute; left: 0; top: 14px; transform: translateX(-72%); background: var(--blue); color: #fff; font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 1; }
+.pin .num { position: absolute; top: -4px; right: -2px; width: 19px; height: 19px; border-radius: 50%; background: var(--fg); color: var(--bg); font-size: .7rem; font-weight: 800; display: grid; place-items: center; }
+.pin .bubble { position: relative; }
+.row .ico { position: relative; }
+.row .ico em { position: absolute; top: -6px; left: -6px; width: 19px; height: 19px; border-radius: 50%; background: var(--fg); color: var(--bg); font-size: .7rem; font-style: normal; font-weight: 800; display: grid; place-items: center; }
+.compass { position: absolute; right: 12px; top: 12px; z-index: 3; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 8px var(--shadow); display: grid; place-items: center; font-size: .72rem; font-weight: 800; line-height: 1; pointer-events: none; }
+.compass::before { content: ""; width: 0; height: 0; border: 5px solid transparent; border-bottom: 10px solid var(--fg); border-top: 0; margin-bottom: -2px; }
+.dir { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--surface2); border-radius: 14px; padding: 10px 14px; margin: 0 0 14px; }
+.dir b { display: block; font-size: 1rem; }
+.dir small { color: var(--muted); }
+.maplink { display: inline-block; border: 2px solid var(--green); color: var(--green); font-weight: 700; font-size: .9rem; padding: 7px 14px; border-radius: 12px; text-decoration: none; }
+.maplink:hover { background: var(--green-soft); }
+.sheet.list { max-height: 46%; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 16px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.mapchip { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; pointer-events: none; z-index: 3; }
+.chip { pointer-events: auto; background: var(--surface); border-radius: 999px; padding: 7px 14px; font-size: .85rem; font-weight: 600; box-shadow: 0 2px 8px var(--shadow); border: 0; }
+.scale { position: absolute; right: 12px; top: 56px; z-index: 3; font-size: .72rem; color: var(--muted); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none; }
+.scale i { display: block; height: 5px; border: 2px solid var(--muted); border-top: 0; }
+.mock { position: absolute; right: 12px; bottom: 6px; font-size: .68rem; color: var(--map-label); z-index: 1; pointer-events: none; }
+
+/* sheet */
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 66%; z-index: 5; background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: 0 -6px 28px var(--shadow); display: flex; flex-direction: column; transition: transform .32s cubic-bezier(.2,.7,.2,1); cursor: auto; touch-action: pan-y; }
+.sheet.collapsed { transform: translateY(calc(100% - 66px)); }
+.grab { border: 0; background: none; padding: 10px 16px 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; touch-action: none; }
+.grab i { width: 40px; height: 5px; border-radius: 3px; background: var(--line); display: block; }
+.grab span { font-size: .85rem; font-weight: 600; color: var(--muted); }
+.sheet-body { overflow-y: auto; padding: 4px 18px 22px; overscroll-behavior: contain; }
+.sheet h2 { margin: 4px 0 2px; font-size: 1.35rem; letter-spacing: -.01em; line-height: 1.2; }
+.sub { color: var(--muted); font-size: .92rem; margin: 0 0 12px; }
+.row { display: flex; width: 100%; text-align: left; gap: 12px; align-items: center; border: 0; background: none; padding: 12px 0; border-top: 1px solid var(--line); }
+.row .ico { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: var(--green-soft); }
+.row.in .ico { background: var(--blue-soft); }
+.row .txt { min-width: 0; flex: 1; }
+.row b { display: block; font-size: 1rem; }
+.row small { display: block; color: var(--muted); font-size: .85rem; }
+.pill { font-size: .72rem; font-weight: 700; background: color-mix(in srgb, var(--amber) 30%, transparent); padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
+.attrs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; padding: 0; list-style: none; }
+.attrs li { font-size: .82rem; font-weight: 600; background: var(--green-soft); color: var(--green); padding: 4px 11px; border-radius: 999px; }
+.attrs.in li { background: var(--blue-soft); color: var(--blue); }
+.back { margin-bottom: 4px; }
+.act { border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin: 0 0 12px; background: var(--bg); display: grid; gap: 8px; }
+.act h3 { margin: 0; font-size: 1.05rem; line-height: 1.25; }
+.when { font-size: .88rem; font-weight: 600; color: var(--green); }
+.act.in .when { color: var(--blue); }
+.proof { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.1rem; background: var(--green-soft); color: var(--green); padding: 12px 14px; border-radius: 14px; flex-wrap: wrap; }
+.act.in .proof { background: var(--blue-soft); color: var(--blue); }
+.proof .me { font-size: .88rem; font-weight: 600; }
+.faces { display: inline-flex; }
+.faces i { width: 22px; height: 22px; border-radius: 50%; background: var(--green-soft); border: 2px solid var(--bg); margin-left: -7px; display: block; }
+.faces i:first-child { margin-left: 0; }
+.faces i:nth-child(2n) { background: color-mix(in srgb, var(--green) 45%, var(--surface)); }
+.faces i:nth-child(3n) { background: color-mix(in srgb, var(--amber) 55%, var(--surface)); }
+.act p.desc { margin: 0; color: var(--muted); font-size: .95rem; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: .88rem; color: var(--blue); }
+.status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+.slots { display: flex; gap: 8px; flex-wrap: wrap; }
+.slot { border: 2px solid var(--blue); background: none; color: var(--blue); font-weight: 700; padding: 8px 14px; border-radius: 12px; }
+.slot:hover { background: var(--blue-soft); }
+.note { font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
+
+@media (min-width: 760px) {
+  .sheet.list { max-height: calc(100% - 80px); }
+  .sheet { left: 14px; right: auto; bottom: 14px; width: 420px; max-height: calc(100% - 80px); border-radius: 22px; }
+  .sheet.collapsed { transform: translateY(calc(100% - 66px)); }
+}
+
+/* dashboard */
+.today { padding-top: clamp(16px, 4vw, 40px); max-width: 860px; margin: 0 auto; }
+.today h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); letter-spacing: -.02em; line-height: 1.1; margin: 0 0 8px; font-weight: 800; text-wrap: balance; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 26px 0; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px; min-width: 0; }
+.stat small { color: var(--muted); font-weight: 600; display: block; margin-bottom: 6px; }
+.stat .big { font-size: clamp(2.6rem, 8vw, 4rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--green); font-variant-numeric: tabular-nums; }
+.stat .name { font-size: 1.5rem; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; color: var(--green); }
+.stat p { margin: 8px 0 0; color: var(--muted); font-size: .92rem; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px; margin-bottom: 14px; }
+.panel h2 { margin: 0 0 14px; font-size: 1.1rem; }
+.bars { display: grid; gap: 12px; }
+.bar-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) 34px; gap: 12px; align-items: center; font-size: .92rem; }
+.bar-row .track { height: 12px; border-radius: 6px; background: var(--surface2); overflow: hidden; }
+.bar-row .fill { height: 100%; border-radius: 6px; background: var(--green); }
+.bar-row.in .fill { background: var(--blue); }
+.bar-row b { font-variant-numeric: tabular-nums; text-align: right; }
+.hours { display: flex; align-items: flex-end; gap: 10px; height: 130px; }
+.hours div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hours i { width: 100%; max-width: 56px; background: var(--green); border-radius: 8px 8px 3px 3px; display: block; min-height: 4px; }
+.hours div.now i { background: var(--amber); }
+.promise { font-size: 1.05rem; color: var(--muted); max-width: 56ch; margin: 22px 0 0; }
+.toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 30px); background: var(--fg); color: var(--bg); padding: 12px 20px; border-radius: 14px; font-weight: 600; opacity: 0; transition: .25s; z-index: 40; max-width: calc(100% - 32px); text-align: center; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 560px) {
+  .moods { grid-template-columns: 1fr; }
+  .mood { min-height: 0; padding: 18px; }
+  .stats { grid-template-columns: 1fr; }
+  .tab { padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="wrap">
+  <header class="bar">
+    <div class="brand"><i></i>Recharge</div>
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab" data-go="checkin">Check-in</button>
+      <button class="tab" data-go="map">Map</button>
+      <button class="tab" data-go="today">Today</button>
+    </nav>
+  </header>
+
+  <!-- PAGE 1 -->
+  <main id="v-checkin" class="view checkin" hidden>
+    <h1>How do you want to reset this afternoon?</h1>
+    <p class="lede">You don't have to call it a nap. You just need a reset.</p>
+    <div class="moods" role="group" aria-label="How do you want to reset?" id="moods"></div>
+    <div class="checkin-foot">
+      <button class="cta big" data-go="map">Find a space near me</button>
+      <p>You're allowed to pause.</p>
+    </div>
+  </main>
+
+  <!-- PAGE 2 -->
+  <section id="v-map" class="view" hidden>
+    <div class="mapview" id="mapview">
+      <div class="world" id="world">
+        <svg id="svg" width="1" height="1"></svg>
+        <div id="pins"></div>
+        <div class="you"></div><div class="youtag">You are here</div>
+      </div>
+      <div class="mapchip" id="mapchip"></div>
+      <div class="compass" aria-label="North is up">N</div>
+      <div class="scale" id="scale"><span>200 m</span><i id="scalebar"></i></div>
+      <div class="mock">Simplified map · open any spot in Maps for real streets</div>
+      <div class="sheet" id="sheet" aria-live="polite">
+        <button class="grab" id="grab" aria-label="Show or hide the list"><i></i><span id="grabtxt"></span></button>
+        <div class="sheet-body" id="sheetbody"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 3 -->
+  <main id="v-today" class="view today" hidden>
+    <h1>Today on this campus</h1>
+    <div class="stats">
+      <div class="stat"><small>People who took a recharge</small><div class="big" id="total">0</div><p id="totalnote"></p></div>
+      <div class="stat"><small>Most joined activity</small><div class="name" id="top">–</div><p id="topnote"></p></div>
+    </div>
+    <div class="panel"><h2>Joined, by activity</h2><div class="bars" id="actbars"></div></div>
+    <div class="panel"><h2>Recharges through the day</h2><div class="hours" id="hours"></div></div>
+    <p class="promise">This is not surveillance. It's social proof to show you that resting is normal here.</p>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  /* ---------- fixed map settings ---------- */
+  var CENTER = [47.0710, 8.2768], ZOOM = 16;
+  var WORLD = 256 * Math.pow(2, ZOOM);
+  var MPP = 156543.03392 * Math.cos(CENTER[0] * Math.PI / 180) / Math.pow(2, ZOOM); // metres per pixel at zoom 16
+  function mercY(lat) { var r = lat * Math.PI / 180; return WORLD / (2 * Math.PI) * Math.log(Math.tan(Math.PI / 4 + r / 2)); }
+  function project(c) { return { x: (c[1] - CENTER[1]) / 360 * WORLD, y: -(mercY(c[0]) - mercY(CENTER[0])) }; } // px from map centre
+
+  /* ---------- mock data ---------- */
+  // bubble = where the pin bubble sits (px from its true point) so close-together spots stay tappable
+  var locations = [
+    { id: 'lawn', name: 'Campus Lawn', coords: [47.07130197697612, 8.277124630345801], icon: '☀️', short: 'Lawn', indoor: false, bubble: [36, -46],
+      env: 'Open grass, south-facing', attrs: ['Soft light', 'Open sky', 'Towels provided', 'Low noise'],
+      activity: { title: 'Solar Nap on the Lawn', time: 'Today at 12:30 PM', people: 3, proof: '{n} people joining', today: 18,
+        description: 'Just lying on the grass, soaking up the light to support circadian rhythm. Towels provided.',
+        cta: 'Join Group', cta2: 'Or just show up. No sign-up needed.', done: "You're in. See you on the lawn." } },
+    { id: 'forest', name: 'Nearby Forest Edge', coords: [47.070802214715776, 8.275205923042428], icon: '🌳', short: 'Forest', indoor: false, bubble: [0, 0],
+      env: 'Woodland, tall trees, soft ground', attrs: ['Quiet', 'Dappled sunlight', 'Good for walking', 'Shaded'],
+      activity: { title: 'Forest Lunch + Multilingual Story Relay', time: 'Today at 12:00 PM', people: 5, proof: '{n} people joining', today: 12,
+        description: 'Bring your lunch. Listen to stories in random languages and guess the meaning. No language skills required, just your intuition. (Helps with mental detachment).',
+        cta: 'Join Group', done: "You're in. Bring your lunch." } },
+    { id: 'river', name: 'Riverside Walk', coords: [47.071074025758925, 8.276932068672362], icon: '🌊', short: 'Riverside', indoor: false, bubble: [48, 54],
+      env: 'Flat path along the water', attrs: ['Sound of water', 'Cool breeze', 'Good for walking', 'Benches'],
+      activity: { title: 'Silent Riverside Walk', time: 'Ongoing / Anytime', people: 2, proof: '{n} people currently walking', today: 10,
+        description: 'A short 10-minute walk along the river to clear your head. Keep your headphones off to enjoy the water sounds. (Great for a mind that needs clearing).',
+        cta: 'Start Walking', done: 'Enjoy the water. Headphones off.' } },
+    { id: 'room', name: 'Quiet Room (Room 314)', coords: [47.0715, 8.2765], icon: '🚪', short: 'Quiet Room', indoor: true, bubble: [-52, -52], floor: '3rd Floor, Room 314',
+      env: 'Campus main building', attrs: ['Private', 'Dimmable lights', 'No windows to the corridor', 'Door locks'],
+      activity: { title: 'Private 15-min Reset', time: 'Available now', people: 7, proof: 'Used by {n} people today', today: 7, slotsTotal: 4, slotsFree: 2,
+        description: 'Private, dimmable lights, no windows into the corridor. Door locks.', cta: 'Book 15-min slot', done: 'Booked' } }
+  ];
+  function haversine(a, b) { var R = 6371000, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+    var h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return 2 * R * Math.asin(Math.sqrt(h)); }
+  function compass(from, to) { var r = Math.PI / 180, y = Math.sin((to[1] - from[1]) * r) * Math.cos(to[0] * r), x = Math.cos(from[0] * r) * Math.sin(to[0] * r) - Math.sin(from[0] * r) * Math.cos(to[0] * r) * Math.cos((to[1] - from[1]) * r);
+    var b = (Math.atan2(y, x) / r + 360) % 360; return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(b / 45) % 8]; }
+  var SPOTS = locations.map(function (l, i) {
+    var p = project(l.coords);
+    return { n: i + 1, dist: Math.round(haversine(CENTER, l.coords)), dir: compass(CENTER, l.coords), id: l.id, icon: l.icon, short: l.short, indoor: l.indoor, name: l.name, env: l.env, attrs: l.attrs, floor: l.floor, coords: l.coords,
+      x: p.x, y: p.y, bx: p.x + l.bubble[0], by: p.y + l.bubble[1] };
+  });
+  var ACTS = locations.map(function (l) { var a = l.activity; a.id = l.id; a.spot = l.id; a.kind = l.indoor ? 'in' : 'out'; return a; });
+  var MOODS = [
+    { id: 'mind', label: 'My mind is exploding', sub: 'Quiet and low stimulation', chip: 'a clear head', pick: ['room', 'river'] },        // T2
+    { id: 'energy', label: 'I need a physical energy boost', sub: 'Light, air and gentle movement', chip: 'an energy boost', pick: ['lawn', 'river'] }, // T1
+    { id: 'ground', label: 'I want to feel grounded outside', sub: 'Trees, water, fresh air', chip: 'feeling grounded', pick: ['forest', 'river'] },  // T3/T5
+    { id: 'group', label: 'I feel awkward resting alone', sub: 'Places where others are already going', chip: 'company', pick: ['forest', 'lawn'] }   // T4/T7
+  ];
+  var HOUR_BASE = [ ['11:00', 7], ['12:00', 19], ['13:00', 21] ]; // so far today, 47 in total
+
+  /* ---------- state ---------- */
+  var st = { mood: null, sel: null, collapsed: false, joined: {}, booked: null, slotsOpen: false, pan: { x: 0, y: 0 }, view: 'checkin' };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var spotById = function (id) { return SPOTS.filter(function (s) { return s.id === id; })[0]; };
+  var actOf = function (sid) { return ACTS.filter(function (a) { return a.spot === sid; })[0]; };
+  var hhmm = function (ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+  var walkMin = function (s) { return Math.max(1, Math.round(s.dist / 80)); };
+  var moodObj = function () { return MOODS.filter(function (m) { return m.id === st.mood; })[0]; };
+  var isRec = function (sid) { var m = moodObj(); return !!m && m.pick.indexOf(sid) > -1; };
+  function count(a) { return a.people + (st.joined[a.id] ? 1 : 0); }
+  function proofText(a) { return a.proof.replace('{n}', count(a)); }
+  function freeSlots(a) { return a.slotsFree - (st.booked ? 1 : 0); }
+  function statusText(a) { var f = freeSlots(a); return f > 0 ? f + ' of ' + a.slotsTotal + ' slots free' : 'All slots taken for now'; }
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 2600); }
+
+  /* ---------- routing ---------- */
+  var VIEWS = ['checkin', 'map', 'today'];
+  function show(v) {
+    if (VIEWS.indexOf(v) < 0) v = 'checkin';
+    st.view = v;
+    VIEWS.forEach(function (n) { $('v-' + n).hidden = n !== v; });
+    document.querySelectorAll('.tab').forEach(function (b) { if (b.dataset.go === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    if (v === 'map') { renderMapChip(); renderPins(); renderRoute(); renderSheet(); applyPan(false); }
+    if (v === 'today') renderToday();
+    window.scrollTo(0, 0);
+  }
+  function go(v) { if (location.hash.slice(1) === v) show(v); else location.hash = v; }
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
+  document.addEventListener('click', function (e) { var g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+
+  /* ---------- page 1 ---------- */
+  function renderMoods() {
+    $('moods').innerHTML = MOODS.map(function (m) {
+      return '<button class="mood" data-mood="' + m.id + '" aria-pressed="' + (st.mood === m.id) + '"><strong>' + m.label + '</strong><span>' + m.sub + '</span></button>';
+    }).join('');
+  }
+  $('moods').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-mood]'); if (!b) return;
+    st.mood = st.mood === b.dataset.mood ? null : b.dataset.mood;
+    renderMoods();
+  });
+
+  /* ---------- map drawing ---------- */
+  var NS = 'http://www.w3.org/2000/svg';
+  function smooth(p) {
+    var d = 'M' + p[0][0] + ',' + p[0][1];
+    for (var i = 1; i < p.length - 1; i++) { var mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2; d += ' Q' + p[i][0] + ',' + p[i][1] + ' ' + mx + ',' + my; }
+    var l = p[p.length - 1]; return d + ' L' + l[0] + ',' + l[1];
+  }
+  var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  function drawMap() {
+    var o = '';
+    // green areas
+    o += '<ellipse cx="-92" cy="26" rx="84" ry="56" fill="var(--map-green)"/>';
+    o += '<ellipse cx="14" cy="-20" rx="36" ry="24" fill="var(--map-green)"/>';
+    o += '<ellipse cx="14" cy="-20" rx="24" ry="14" fill="var(--map-tree)" opacity=".5"/>';
+    o += '<ellipse cx="-230" cy="-120" rx="90" ry="55" fill="var(--map-green)"/><ellipse cx="190" cy="130" rx="70" ry="48" fill="var(--map-green)"/>';
+    // trees in the forest
+    for (var i = 0; i < 64; i++) {
+      var a = rnd() * 6.283, r = Math.sqrt(rnd()), tx = -92 + Math.cos(a) * r * 78, ty = 26 + Math.sin(a) * r * 50;
+      o += '<circle cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="' + (5 + rnd() * 5).toFixed(1) + '" fill="var(--map-tree)"/>';
+    }
+    // river and its walking path
+    var river = [[118, -340], [76, -190], [44, -62], [44, -4], [58, 86], [92, 210], [104, 350]];
+    o += '<path d="' + smooth(river) + '" fill="none" stroke="var(--map-water)" stroke-width="28" stroke-linecap="round"/>';
+    o += '<path d="' + smooth(river) + '" fill="none" stroke="var(--map-water-in)" stroke-width="10" stroke-linecap="round"/>';
+    var walk = river.map(function (p) { return [p[0] - 38, p[1]]; });
+    o += '<path d="' + smooth(walk) + '" fill="none" stroke="var(--map-label)" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>';
+    // roads
+    ['M-420,-8 Q-160,2 -40,14 T 420,-10', 'M-70,-300 Q-52,-80 -60,40 T-40,320', 'M-420,92 Q-220,70 -70,50', 'M-300,-130 Q-180,-110 -66,-84', 'M140,-300 Q130,-100 160,40 T 150,300'].forEach(function (d) {
+      o += '<path d="' + d + '" fill="none" stroke="var(--map-casing)" stroke-width="12" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="var(--map-road)" stroke-width="8" stroke-linecap="round"/>';
+    });
+    // campus buildings
+    [[-44, -52, 44, 32], [-106, -58, 30, 24], [-30, -96, 34, 24], [-100, -96, 38, 22], [-18, 18, 34, 22], [-170, -40, 40, 26], [100, -70, 32, 26]].forEach(function (b, i) {
+      o += '<rect x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + b[3] + '" rx="4" fill="' + (i === 0 ? 'var(--blue-soft)' : 'var(--map-bld)') + '"/>';
+    });
+    o += '<text x="-176" y="-46" font-size="10" font-weight="700" fill="var(--map-label)" font-family="Figtree,system-ui,sans-serif">Campus buildings</text>';
+    o += '<text x="-250" y="-6" font-size="9.5" font-weight="600" fill="var(--map-label)" font-family="Figtree,system-ui,sans-serif">Road</text>';
+    o += '<text x="-24" y="104" font-size="9.5" font-style="italic" fill="var(--map-label)" font-family="Figtree,system-ui,sans-serif" transform="rotate(78 -24 104)">Riverside path</text>';
+    o += '<text x="52" y="150" font-size="10" font-style="italic" fill="var(--map-label)" font-family="Figtree,system-ui,sans-serif" transform="rotate(78 52 150)">Reuss</text>';
+    // true positions: a dot and a stem to each pin bubble
+    SPOTS.forEach(function (sp) {
+      var c = sp.indoor ? 'var(--blue)' : 'var(--green)';
+      o += '<line x1="' + sp.x + '" y1="' + sp.y + '" x2="' + sp.bx + '" y2="' + (sp.by - 40) + '" stroke="' + c + '" stroke-width="2"/>';
+      o += '<circle cx="' + sp.x + '" cy="' + sp.y + '" r="4.5" fill="' + c + '" stroke="#fff" stroke-width="2"/>';
+    });
+    o += '<g id="route"></g>';
+    $('svg').innerHTML = o;
+  }
+  function renderRoute() {
+    var s = st.sel && spotById(st.sel), g = $('route'); if (!g) return;
+    if (!s) { g.innerHTML = ''; return; }
+    var mx = s.x / 2, my = s.y / 2, lab = s.dist + ' m';
+    g.innerHTML = '<line x1="0" y1="0" x2="' + s.x + '" y2="' + s.y + '" stroke="#fff" stroke-width="7" stroke-linecap="round"/><line x1="0" y1="0" x2="' + s.x + '" y2="' + s.y + '" stroke="var(--blue)" stroke-width="3.5" stroke-dasharray="1 7" stroke-linecap="round"/><circle cx="' + s.x + '" cy="' + s.y + '" r="9" fill="none" stroke="var(--amber)" stroke-width="3"/>';
+  }
+
+  /* ---------- pins ---------- */
+  function renderPins() {
+    $('pins').innerHTML = SPOTS.map(function (s) {
+      return '<button class="pin' + (s.indoor ? ' in' : '') + (isRec(s.id) ? ' rec' : '') + (st.sel === s.id ? ' sel' : '') + '" data-pin="' + s.id +
+        '" style="left:' + s.bx + 'px;top:' + s.by + 'px" aria-label="' + s.name + '"><span class="bubble">' + s.icon + '<span class="num">' + s.n + '</span></span><span class="tag">' + s.short + '</span></button>';
+    }).join('');
+  }
+  function renderMapChip() {
+    var m = moodObj();
+    $('mapchip').innerHTML = (m ? '<button class="chip" data-go="checkin">Looking for ' + m.chip + ' · change</button>' : '<button class="chip" data-go="checkin">Tell us how you feel</button>') + '<button class="chip" id="recenter">Recenter</button>';
+  }
+
+  /* ---------- pan ---------- */
+  var mv = $('mapview'), world = $('world');
+  function focal() {
+    var w = mv.clientWidth, h = mv.clientHeight, desk = w >= 760 + 28;
+    if (desk && !st.collapsed) return [434 + (w - 434) / 2, h * 0.5];
+    return [w / 2, st.collapsed ? h * 0.44 : h * 0.3];
+  }
+  function applyPan(glide) {
+    var f = focal(); world.classList.toggle('glide', !!glide);
+    world.style.transform = 'translate(' + (f[0] - st.pan.x) + 'px,' + (f[1] - st.pan.y) + 'px)';
+  }
+  function clampPan() { st.pan.x = Math.max(-340, Math.min(340, st.pan.x)); st.pan.y = Math.max(-340, Math.min(340, st.pan.y)); }
+  var drag = null;
+  mv.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.pin, .sheet, .chip')) return;
+    drag = { x: e.clientX, y: e.clientY }; mv.setPointerCapture(e.pointerId); mv.classList.add('drag'); world.classList.remove('glide');
+  });
+  mv.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    st.pan.x -= e.clientX - drag.x; st.pan.y -= e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY }; clampPan(); applyPan(false);
+  });
+  function endDrag() { drag = null; mv.classList.remove('drag'); }
+  mv.addEventListener('pointerup', endDrag); mv.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', function () { if (st.view === 'map') applyPan(false); });
+
+  $('mapchip').addEventListener('click', function (e) { if (e.target.closest('#recenter')) { st.pan = { x: 0, y: 0 }; applyPan(true); } });
+
+  /* ---------- sheet ---------- */
+  function proof(a) {
+    var n = count(a), faces = '';
+    for (var i = 0; i < Math.min(n, 5); i++) faces += '<i></i>';
+    return '<p class="proof"><span class="faces" aria-hidden="true">' + faces + '</span><strong>' + proofText(a) + '</strong>' + (st.joined[a.id] ? '<span class="me">including you</span>' : '') + '</p>';
+  }
+  function actCard(a) {
+    var s = spotById(a.spot), h = '<article class="act ' + a.kind + '">' + proof(a) + '<h3>' + a.title + '</h3>';
+    if (a.kind === 'in') {
+      h += '<span class="status">' + statusText(a) + '</span><span class="when">' + s.floor + '</span><p class="desc">' + a.description + '</p>';
+      if (st.booked) h += '<button class="cta wide done" disabled>Booked ' + st.booked + '</button><p class="note">Just walk in. Nobody will ask why.</p><button class="ghost" data-cancel="1">Cancel booking</button>';
+      else if (st.slotsOpen) {
+        var t = Math.ceil(Date.now() / 900000) * 900000;
+        h += '<p class="note" style="margin:0">Pick a start time</p><div class="slots">' + [0, 1].map(function (i) {
+          var x = t + i * 900000; return '<button class="slot" data-slot="' + hhmm(x) + '–' + hhmm(x + 900000) + '">' + hhmm(x) + '</button>'; }).join('') + '</div>';
+      } else if (freeSlots(a) > 0) h += '<button class="cta wide" data-book="1">' + a.cta + '</button>';
+    } else {
+      h += '<span class="when">' + a.time + '</span><p class="desc">' + a.description + '</p>';
+      if (st.joined[a.id]) h += '<button class="cta wide done" disabled>' + a.done + '</button><button class="ghost" data-leave="' + a.id + '">Change my mind</button>';
+      else h += '<button class="cta wide" data-join="' + a.id + '">' + a.cta + '</button>' + (a.cta2 ? '<p class="note">' + a.cta2 + '</p>' : '');
+    }
+    return h + '</article>';
+  }
+  function renderSheet() {
+    var sh = $('sheet'), body = $('sheetbody'), s = st.sel && spotById(st.sel), h = '';
+    sh.classList.toggle('collapsed', st.collapsed); sh.classList.toggle('list', !s);
+    $('grabtxt').textContent = st.collapsed ? (s ? s.name + ' · show' : 'Show nearby spots') : (s ? 'Hide' : 'Hide list');
+    if (s) {
+      h += '<button class="ghost back" data-back="1">← All nearby spots</button><h2>' + s.icon + ' ' + s.name + '</h2><p class="sub">' + s.env + '</p>';
+      h += '<div class="dir"><span><b>' + s.dist + ' m ' + s.dir + ' of you</b><small>About ' + walkMin(s) + ' min on foot. Follow the dotted line on the map.</small></span><a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + s.coords[0] + ',' + s.coords[1] + '&travelmode=walking">Open in Maps</a></div>';
+      h += '<ul class="attrs' + (s.indoor ? ' in' : '') + '">' + s.attrs.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>';
+      h += actCard(actOf(s.id));
+      h += '<p class="note">You are allowed to pause. Come as you are.</p>';
+    } else {
+      var list = SPOTS.slice().sort(function (a, b) { return (isRec(b.id) ? 1 : 0) - (isRec(a.id) ? 1 : 0) || walkMin(a) - walkMin(b); });
+      var m = moodObj();
+      h += '<h2>Nearby places to reset</h2><p class="sub">' + (m ? 'Suggested for ' + m.chip + ' come first.' : 'Tap a place to see who is going.') + '</p>';
+      h += list.map(function (sp) {
+        var a = actOf(sp.id), line = proofText(a) + ' · ' + (a.kind === 'in' ? statusText(a) : a.time) + ' · ' + sp.dist + ' m ' + sp.dir;
+        return '<button class="row' + (sp.indoor ? ' in' : '') + '" data-pick="' + sp.id + '"><span class="ico"><em>' + sp.n + '</em>' + sp.icon + '</span><span class="txt"><b>' + sp.name + (isRec(sp.id) ? '<span class="pill">For you</span>' : '') + '</b><small>' + line + '</small></span></button>';
+      }).join('');
+    }
+    var top = body.scrollTop; body.innerHTML = h; body.scrollTop = top;
+  }
+  function select(id) {
+    st.sel = id; st.collapsed = false; st.slotsOpen = false;
+    var s = spotById(id); st.pan = { x: s.bx, y: (s.by + s.y) / 2 - 20 }; clampPan();
+    renderPins(); renderRoute(); renderSheet(); applyPan(true); $('sheetbody').scrollTop = 0;
+  }
+  function deselect() { st.sel = null; st.slotsOpen = false; st.pan = { x: 0, y: 0 }; renderPins(); renderRoute(); renderSheet(); applyPan(true); }
+
+  $('pins').addEventListener('click', function (e) { var p = e.target.closest('[data-pin]'); if (p) select(p.dataset.pin); });
+  $('sheetbody').addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.pick) return select(t.dataset.pick);
+    if (t.dataset.back) return deselect();
+    if (t.dataset.join) { st.joined[t.dataset.join] = true; renderSheet(); toast("You're in. You are allowed to pause."); return; }
+    if (t.dataset.leave) { delete st.joined[t.dataset.leave]; renderSheet(); return; }
+    if (t.dataset.book) { st.slotsOpen = true; renderSheet(); return; }
+    if (t.dataset.slot) { st.booked = t.dataset.slot; st.joined.room = true; st.slotsOpen = false; renderSheet(); toast('Room 314 booked, ' + st.booked); return; }
+    if (t.dataset.cancel) { st.booked = null; delete st.joined.room; renderSheet(); }
+  });
+  // collapse / expand, with a simple swipe on the handle
+  var gy = null, grab = $('grab');
+  grab.addEventListener('pointerdown', function (e) { gy = e.clientY; });
+  grab.addEventListener('pointerup', function (e) {
+    var d = gy === null ? 0 : e.clientY - gy; gy = null;
+    if (d > 28) st.collapsed = true; else if (d < -28) st.collapsed = false; else st.collapsed = !st.collapsed;
+    renderSheet(); applyPan(true);
+  });
+  grab.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st.collapsed = !st.collapsed; renderSheet(); applyPan(true); } });
+
+  /* ---------- page 3 ---------- */
+  function renderToday() {
+    var rows = ACTS.map(function (a) { return { a: a, n: a.today + (st.joined[a.id] ? 1 : 0) }; });
+    var total = rows.reduce(function (s, r) { return s + r.n; }, 0);
+    var topRow = rows.slice().sort(function (x, y) { return y.n - x.n; })[0], max = topRow.n;
+    $('total').textContent = total;
+    $('totalnote').textContent = 'since 08:00. Most of them stepped out for 15 to 30 minutes.';
+    $('top').textContent = topRow.a.title;
+    $('topnote').textContent = topRow.n + ' people so far today';
+    $('actbars').innerHTML = rows.slice().sort(function (x, y) { return y.n - x.n; }).map(function (r) {
+      return '<div class="bar-row ' + r.a.kind + '"><span>' + r.a.title + '</span><span class="track"><span class="fill" style="display:block;width:' + (r.n / max * 100) + '%"></span></span><b>' + r.n + '</b></div>';
+    }).join('');
+    var extra = total - 47, hrs = HOUR_BASE.map(function (h, i) { return [h[0], h[1] + (i === HOUR_BASE.length - 1 ? extra : 0)]; });
+    var hmax = Math.max.apply(null, hrs.map(function (h) { return h[1]; }));
+    $('hours').innerHTML = hrs.map(function (h, i) {
+      return '<div class="' + (i === hrs.length - 1 ? 'now' : '') + '"><span>' + h[1] + '</span><i style="height:' + (h[1] / hmax * 78) + '%"></i><span>' + h[0] + '</span></div>';
+    }).join('');
+  }
+
+  /* ---------- boot ---------- */
+  $('scalebar').style.width = (200 / MPP).toFixed(0) + 'px';
+  drawMap(); renderMoods();
+  show(location.hash.slice(1) || 'checkin');
+})();
+</script>
+
+</body></html>
